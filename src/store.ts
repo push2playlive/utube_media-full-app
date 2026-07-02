@@ -102,6 +102,8 @@ interface UtubeState {
   deleteVideoNote: (videoId: string, noteId: string) => void;
   shareLogs: ShareLog[];
   logVideoShare: (videoId: string, platform: string) => void;
+  bulkWatchLater: (videoIds: string[], add: boolean) => void;
+  bulkAddCategory: (videoIds: string[], category: string) => void;
 }
 
 // High fidelity verified mockup static assets
@@ -828,6 +830,39 @@ export const useStore = create<UtubeState>((set, get) => ({
     const updatedLogs = [newLog, ...get().shareLogs];
     syncShareLogsToStorage(updatedLogs);
     set({ shareLogs: updatedLogs });
+  },
+  bulkWatchLater: (videoIds, add) => {
+    const { watchLater } = get();
+    let updatedWatchLater = [...watchLater];
+    if (add) {
+      videoIds.forEach((id) => {
+        if (!updatedWatchLater.includes(id)) {
+          updatedWatchLater.push(id);
+        }
+      });
+    } else {
+      updatedWatchLater = updatedWatchLater.filter((id) => !videoIds.includes(id));
+    }
+    syncWatchLater(updatedWatchLater);
+    set({ watchLater: updatedWatchLater });
+    get().addToast(`Batch update watch later: ${videoIds.length} video(s)`, 'success');
+  },
+  bulkAddCategory: (videoIds, category) => {
+    const { videos, currentVideo } = get();
+    const updatedVideos = videos.map((v) => {
+      if (videoIds.includes(v.id)) {
+        return { ...v, category };
+      }
+      return v;
+    });
+    
+    const updatedCurrentVideo = currentVideo && videoIds.includes(currentVideo.id)
+      ? { ...currentVideo, category }
+      : currentVideo;
+
+    syncVideosToStorage(updatedVideos);
+    set({ videos: updatedVideos, currentVideo: updatedCurrentVideo });
+    get().addToast(`Batch assigned ${videoIds.length} video(s) to "${category}"`, 'success');
   },
   resetOfflineCache: () => {
     localStorage.removeItem('utube_offline_videos');

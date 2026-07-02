@@ -10,7 +10,7 @@ import Dashboard from "./components/Dashboard";
 import BotTab from "./components/BotTab";
 import ShareModal from "./components/ShareModal";
 import VideoCard from "./components/VideoCard";
-import { Play, Flame, Check, MoreVertical, Bookmark, Share2, ChevronDown, SlidersHorizontal, LayoutGrid, List, X, Plus } from "lucide-react";
+import { Play, Flame, Check, MoreVertical, Bookmark, Share2, ChevronDown, SlidersHorizontal, LayoutGrid, List, X, Plus, CheckSquare } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export default function App() {
@@ -33,13 +33,27 @@ export default function App() {
     addCategory,
     deleteCategory,
     selectedTag,
-    setSelectedTag
+    setSelectedTag,
+    bulkWatchLater,
+    bulkAddCategory
   } = useStore();
   const [sortBy, setSortBy] = useState<'newest' | 'views' | 'alphabetical'>('newest');
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  const [isBulkMode, setIsBulkMode] = useState(false);
+  const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+
+  const handleToggleSelectVideo = (videoId: string) => {
+    setSelectedVideoIds(prev => 
+      prev.includes(videoId) 
+        ? prev.filter(id => id !== videoId)
+        : [...prev, videoId]
+    );
+  };
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -354,6 +368,30 @@ export default function App() {
                           {/* Controls Row Container (Sort + Layout Switcher) */}
                           <div className="flex items-center gap-3 self-start md:self-auto select-none z-30">
                             
+                            {/* Bulk Mode Activation Toggle */}
+                            <button
+                              onClick={() => {
+                                if (isBulkMode) {
+                                  setIsBulkMode(false);
+                                  setSelectedVideoIds([]);
+                                  setIsCategoryDropdownOpen(false);
+                                } else {
+                                  setIsBulkMode(true);
+                                }
+                                soundClack(500);
+                              }}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold font-mono tracking-tight border transition-all cursor-pointer ${
+                                isBulkMode
+                                  ? 'text-black font-black border-transparent'
+                                  : 'bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-850 border border-white/5'
+                              }`}
+                              style={isBulkMode ? { backgroundColor: themeColor } : undefined}
+                              title="Toggle Bulk Action Mode"
+                            >
+                              <CheckSquare className="w-3.5 h-3.5" />
+                              <span>BULK MODE</span>
+                            </button>
+
                             {/* View Mode Switcher Toggle */}
                             <div className="flex items-center bg-zinc-900 border border-white/5 rounded-xl p-1 gap-1">
                               <button
@@ -535,7 +573,14 @@ export default function App() {
                             : "flex flex-col gap-4 select-none"
                         }>
                           {sortedVideos.map((video) => (
-                            <VideoCard key={video.id} video={video} viewMode={viewMode} />
+                            <VideoCard 
+                              key={video.id} 
+                              video={video} 
+                              viewMode={viewMode} 
+                              isBulkMode={isBulkMode}
+                              isSelected={selectedVideoIds.includes(video.id)}
+                              onToggleSelect={handleToggleSelectVideo}
+                            />
                           ))}
                         </div>
                       )}
@@ -567,6 +612,149 @@ export default function App() {
 
       {/* GLOBAL CUSTOM SHARE MODAL */}
       <ShareModal />
+
+      {/* FLOATING BATCH ACTIONS PANEL */}
+      <AnimatePresence>
+        {isBulkMode && (
+          <motion.div
+            initial={{ opacity: 0, y: 50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 50, scale: 0.95 }}
+            transition={{ type: 'spring', damping: 20, stiffness: 120 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-4xl bg-zinc-950/95 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col md:flex-row md:items-center justify-between gap-4"
+            style={{
+              boxShadow: `0 20px 50px rgba(0,0,0,0.85), 0 0 25px -3px ${themeColor}30`,
+              borderLeftWidth: '4px',
+              borderLeftColor: themeColor
+            }}
+          >
+            {/* Left section: selection summary */}
+            <div className="flex items-center gap-3 justify-between md:justify-start">
+              <div className="flex items-center gap-2">
+                <div 
+                  className="w-2.5 h-2.5 rounded-full animate-pulse"
+                  style={{ backgroundColor: themeColor }}
+                />
+                <span className="text-xs font-mono font-bold tracking-tight text-zinc-400">
+                  BATCH CONTROLS
+                </span>
+              </div>
+              <div className="text-sm font-semibold">
+                Selected <span className="font-extrabold text-white" style={{ color: themeColor }}>{selectedVideoIds.length}</span> / {sortedVideos.length} videos
+              </div>
+            </div>
+
+            {/* Quick Action links */}
+            <div className="flex items-center gap-2 flex-wrap justify-center md:justify-end">
+              <button
+                onClick={() => {
+                  if (selectedVideoIds.length === sortedVideos.length) {
+                    setSelectedVideoIds([]);
+                  } else {
+                    setSelectedVideoIds(sortedVideos.map(v => v.id));
+                  }
+                  soundClack(500);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-300 hover:text-white transition-all cursor-pointer"
+              >
+                {selectedVideoIds.length === sortedVideos.length ? 'Deselect All' : 'Select All'}
+              </button>
+
+              {/* Action: Add to Watch Later */}
+              <button
+                disabled={selectedVideoIds.length === 0}
+                onClick={() => {
+                  bulkWatchLater(selectedVideoIds, true);
+                  setSelectedVideoIds([]);
+                  setIsBulkMode(false);
+                  soundClack(800);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-emerald-400 hover:text-emerald-300 transition-all cursor-pointer flex items-center gap-1"
+                title="Add selected videos to Watch Later"
+              >
+                <span>🔖 Add to Watch Later</span>
+              </button>
+
+              {/* Action: Remove from Watch Later */}
+              <button
+                disabled={selectedVideoIds.length === 0}
+                onClick={() => {
+                  bulkWatchLater(selectedVideoIds, false);
+                  setSelectedVideoIds([]);
+                  setIsBulkMode(false);
+                  soundClack(350);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-red-400 hover:text-red-300 transition-all cursor-pointer flex items-center gap-1"
+                title="Remove selected videos from Watch Later"
+              >
+                <span>🗑️ Remove WL</span>
+              </button>
+
+              {/* Action: Category Selector Dropdown */}
+              <div className="relative">
+                <button
+                  disabled={selectedVideoIds.length === 0}
+                  onClick={() => {
+                    setIsCategoryDropdownOpen(!isCategoryDropdownOpen);
+                    soundClack(550);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <span>📂 Set Category</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${isCategoryDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {/* Dropdown Options */}
+                <AnimatePresence>
+                  {isCategoryDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute bottom-full right-0 mb-2 w-48 rounded-xl bg-zinc-950 border border-white/10 p-1.5 shadow-2xl z-50 flex flex-col gap-0.5 max-h-48 overflow-y-auto"
+                      style={{ boxShadow: `0 -10px 30px rgba(0,0,0,0.95)` }}
+                    >
+                      <div className="px-2 py-1 border-b border-white/5 text-[9px] font-mono tracking-wider text-zinc-500 uppercase">
+                        Select Category
+                      </div>
+                      {categories.map((cat) => (
+                        <button
+                          key={cat}
+                          onClick={() => {
+                            bulkAddCategory(selectedVideoIds, cat);
+                            setSelectedVideoIds([]);
+                            setIsBulkMode(false);
+                            setIsCategoryDropdownOpen(false);
+                            soundClack(800);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer capitalize"
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Cancel Button */}
+              <button
+                onClick={() => {
+                  setIsBulkMode(false);
+                  setSelectedVideoIds([]);
+                  setIsCategoryDropdownOpen(false);
+                  soundClack(400);
+                }}
+                className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+                title="Cancel Bulk Mode"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   );

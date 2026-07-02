@@ -8,9 +8,18 @@ interface VideoCardProps {
   video: Video;
   key?: string;
   viewMode?: 'grid' | 'list';
+  isBulkMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (videoId: string) => void;
 }
 
-export default function VideoCard({ video, viewMode = 'grid' }: VideoCardProps) {
+export default function VideoCard({ 
+  video, 
+  viewMode = 'grid',
+  isBulkMode = false,
+  isSelected = false,
+  onToggleSelect
+}: VideoCardProps) {
   const { 
     themeColor, 
     playVideo, 
@@ -159,15 +168,29 @@ export default function VideoCard({ video, viewMode = 'grid' }: VideoCardProps) 
         setIsHovered(false);
       }}
       onMouseMove={handleMouseMove}
-      onClick={() => {
-        playVideo(video);
-        soundClack(520);
+      onClick={(e) => {
+        if (isBulkMode && onToggleSelect) {
+          e.stopPropagation();
+          onToggleSelect(video.id);
+          soundClack(isSelected ? 400 : 700);
+        } else {
+          playVideo(video);
+          soundClack(520);
+        }
       }}
       className={
         viewMode === 'list'
-          ? "bg-zinc-900/40 border border-white/5 rounded-2xl overflow-hidden cursor-pointer hover:border-white/15 transition-all duration-300 transform hover:-translate-y-0.5 group relative flex flex-col sm:flex-row gap-4 p-3 sm:p-4"
-          : "bg-zinc-900/40 border border-white/5 rounded-2xl overflow-hidden cursor-pointer hover:border-white/15 transition-all duration-300 transform hover:-translate-y-1 group relative"
+          ? `bg-zinc-900/40 border rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 transform hover:-translate-y-0.5 group relative flex flex-col sm:flex-row gap-4 p-3 sm:p-4 ${
+              isSelected ? 'border-transparent' : 'border-white/5 hover:border-white/15'
+            }`
+          : `bg-zinc-900/40 border rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 transform hover:-translate-y-1 group relative ${
+              isSelected ? 'border-transparent' : 'border-white/5 hover:border-white/15'
+            }`
       }
+      style={{
+        borderColor: isSelected ? themeColor : undefined,
+        boxShadow: isSelected ? `0 0 25px -3px ${themeColor}60` : undefined,
+      }}
       id={`video-card-${video.id}`}
     >
       {/* Thumbnail preview container */}
@@ -184,6 +207,29 @@ export default function VideoCard({ video, viewMode = 'grid' }: VideoCardProps) 
           alt={video.title} 
           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110 group-hover:rotate-1" 
         />
+
+        {/* Dynamic Checkbox Overlay */}
+        {isBulkMode && (
+          <div 
+            className="absolute top-2.5 left-2.5 z-20 w-6 h-6 rounded-lg flex items-center justify-center transition-all border cursor-pointer backdrop-blur-md shadow-lg"
+            style={{
+              backgroundColor: isSelected ? themeColor : 'rgba(0, 0, 0, 0.65)',
+              borderColor: isSelected ? themeColor : 'rgba(255, 255, 255, 0.3)',
+              boxShadow: isSelected ? `0 0 10px ${themeColor}60` : 'none',
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onToggleSelect) {
+                onToggleSelect(video.id);
+                soundClack(isSelected ? 400 : 700);
+              }
+            }}
+          >
+            {isSelected && (
+              <Check className="w-4 h-4 text-black stroke-[3.5]" />
+            )}
+          </div>
+        )}
 
         {/* Secondary Frame: Neon High-Tech brackets that light up on hover */}
         <div className="absolute inset-2.5 pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-300 scale-105 group-hover:scale-100">
@@ -222,7 +268,7 @@ export default function VideoCard({ video, viewMode = 'grid' }: VideoCardProps) 
         <div className="absolute inset-0 bg-[radial-gradient(transparent_50%,rgba(0,0,0,0.4))] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
         
         {/* Quick Share hover button */}
-        {!isShortVideo && (
+        {!isShortVideo && !isBulkMode && (
           <motion.button
             onClick={(e) => {
               e.stopPropagation();
@@ -240,35 +286,37 @@ export default function VideoCard({ video, viewMode = 'grid' }: VideoCardProps) 
         )}
 
         {/* Watch Later Bookmark toggle */}
-        <motion.button
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleWatchLater(video.id);
-            const isAdded = !isBookmarked;
-            soundClack(isAdded ? 750 : 350);
-            addToast(
-              isAdded 
-                ? `"${video.title}" saved to Watch Later list!` 
-                : `Removed "${video.title}" from Watch Later.`,
-              isAdded ? 'success' : 'info'
-            );
-          }}
-          whileHover={{ scale: 1.15 }}
-          whileTap={{ scale: 0.9 }}
-          animate={isBookmarked ? { scale: [1, 1.3, 1], rotate: [0, -12, 12, 0] } : {}}
-          transition={{ duration: 0.4 }}
-          className="absolute top-2.5 right-2.5 z-10 p-2 rounded-xl bg-black/60 hover:bg-black/90 border border-white/10 hover:border-white/20 transition-all cursor-pointer flex items-center justify-center text-zinc-300"
-          style={isBookmarked ? { boxShadow: `0 0 15px ${themeColor}40`, borderColor: `${themeColor}50` } : {}}
-          title={isBookmarked ? "Remove from Watch Later" : "Watch Later"}
-          id={`bookmark-btn-${video.id}`}
-        >
-          <Bookmark 
-            className="w-3.5 h-3.5 transition-all" 
-            style={isBookmarked ? { fill: themeColor, color: themeColor } : undefined}
-          />
-        </motion.button>
+        {!isBulkMode && (
+          <motion.button
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleWatchLater(video.id);
+              const isAdded = !isBookmarked;
+              soundClack(isAdded ? 750 : 350);
+              addToast(
+                isAdded 
+                  ? `"${video.title}" saved to Watch Later list!` 
+                  : `Removed "${video.title}" from Watch Later.`,
+                isAdded ? 'success' : 'info'
+              );
+            }}
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.9 }}
+            animate={isBookmarked ? { scale: [1, 1.3, 1], rotate: [0, -12, 12, 0] } : {}}
+            transition={{ duration: 0.4 }}
+            className="absolute top-2.5 right-2.5 z-10 p-2 rounded-xl bg-black/60 hover:bg-black/90 border border-white/10 hover:border-white/20 transition-all cursor-pointer flex items-center justify-center text-zinc-300"
+            style={isBookmarked ? { boxShadow: `0 0 15px ${themeColor}40`, borderColor: `${themeColor}50` } : {}}
+            title={isBookmarked ? "Remove from Watch Later" : "Watch Later"}
+            id={`bookmark-btn-${video.id}`}
+          >
+            <Bookmark 
+              className="w-3.5 h-3.5 transition-all" 
+              style={isBookmarked ? { fill: themeColor, color: themeColor } : undefined}
+            />
+          </motion.button>
+        )}
         
-        {video.isLive && (
+        {video.isLive && !isBulkMode && (
           <span className="absolute top-2.5 left-2.5 bg-red-500 text-black px-1.5 py-0.5 rounded text-[8px] font-bold font-heading uppercase tracking-wide flex items-center gap-1 animate-pulse">
             LIVE
             <span className="w-1 h-1 bg-black rounded-full"></span>
