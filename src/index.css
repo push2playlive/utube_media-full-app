@@ -1,0 +1,122 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --shadow-neon: 0 0 15px var(--neon-color);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b; /* Zinc 950 */
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a; /* Zinc 800 */
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #52525b; /* Zinc 600 */
+}
+
+/* Glassmorphism utility classes */
+.glass-panel {
+  background: rgba(9, 9, 11, 0.75);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glass-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Smooth customized slide selectors */
+@keyframes gift-float {
+  0% {
+    transform: translateY(100%) scale(0.8) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(80%) scale(1.1) rotate(-5deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-250px) scale(0.9) rotate(15deg);
+    opacity: 0;
+  }
+}
+
+.animate-gift-float {
+  animation: gift-float 3.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+/* Equalizer Bars motion */
+@keyframes eq-scale {
+  0%, 100% { transform: scaleY(0.2); }
+  50% { transform: scaleY(1); }
+}
+
+.eq-bar {
+  animation: eq-scale 1.2s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.eq-bar-1 { animation-delay: 0.1s; }
+.eq-bar-2 { animation-delay: 0.4s; }
+.eq-bar-3 { animation-delay: 0.2s; }
+.eq-bar-4 { animation-delay: 0.5s; }
+.eq-bar-5 { animation-delay: 0.3s; }
+
+/* Custom pulsing live badge */
+@keyframes heart-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.4; }
+}
+
+.animate-heart-pulse {
+  animation: heart-pulse 1.8s infinite ease-in-out;
+}
+
+/* Ultra fast 3D coin spin */
+@keyframes coin-spin {
+  0% { transform: rotateY(0deg) scale(0.8); }
+  50% { transform: rotateY(180deg) scale(1.2); }
+  100% { transform: rotateY(360deg) scale(0.8); }
+}
+
+.animate-coin-spin {
+  animation: coin-spin 0.6s ease-out forwards;
+}
+
+/* Cyber Scanline/Laser sweep effect on hover */
+@keyframes cyber-sweep {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(110%);
+  }
+}
+
+.group:hover .cyber-scanner-line {
+  animation: cyber-sweep 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+

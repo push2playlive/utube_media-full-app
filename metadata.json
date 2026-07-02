@@ -1,0 +1,6 @@
+{
+  "name": "Utube Media Management Dashboard",
+  "description": "A state-of-the-art, high-fidelity PWA web application for Utube Media. It integrates customizable neon themes, an HTML5 player, fluid vertical shorts, simulated live streams, synchronous lyrics, and an interactive 5-Tier Affiliate network diagram.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
