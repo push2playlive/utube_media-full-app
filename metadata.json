@@ -1,6 +1,6 @@
 {
-  "name": "Utube Media Management Dashboard",
-  "description": "A state-of-the-art, high-fidelity PWA web application for Utube Media. It integrates customizable neon themes, an HTML5 player, fluid vertical shorts, simulated live streams, synchronous lyrics, and an interactive 5-Tier Affiliate network diagram.",
+  "name": "utubechat.com",
+  "description": "An interactive, real-time social chat room platform for YouTube videos. Chat with live audience simulations, configure AI personas, and watch short & long form videos side-by-side.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

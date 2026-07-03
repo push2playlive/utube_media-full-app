@@ -1,761 +1,287 @@
-import React, { useEffect, useState } from "react";
-import { useStore } from "./store";
-import Navigation from "./components/Navigation";
-import VideoPlayer from "./components/VideoPlayer";
-import Shorts from "./components/Shorts";
-import LiveStream from "./components/LiveStream";
-import MusicPlayer, { MicroMusicBar } from "./components/MusicPlayer";
-import Store, { MicroCartBar } from "./components/Store";
-import Dashboard from "./components/Dashboard";
-import BotTab from "./components/BotTab";
-import ShareModal from "./components/ShareModal";
-import VideoCard from "./components/VideoCard";
-import { Play, Flame, Check, MoreVertical, Bookmark, Share2, ChevronDown, SlidersHorizontal, LayoutGrid, List, X, Plus, CheckSquare } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import React, { useState } from 'react';
+import { useVideoStore } from './videoStore';
+import { LongVideoArea } from './components/LongVideoArea';
+import { ShortsArea } from './components/ShortsArea';
+import { ChatSidebar } from './components/ChatSidebar';
+import { AddVideoModal } from './components/AddVideoModal';
+import { 
+  Play, 
+  Youtube, 
+  Tv, 
+  Compass, 
+  Clock, 
+  Plus, 
+  Tag, 
+  Flame, 
+  Music, 
+  Sparkles, 
+  MessageSquare,
+  Volume2,
+  TrendingUp,
+  ShoppingBag
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { AffiliateHub } from './components/AffiliateHub';
 
-export default function App() {
-  const { 
-    activeTab, 
-    videos, 
-    currentVideo, 
-    playVideo, 
-    themeColor, 
-    searchQuery,
-    setSearchQuery,
-    isMusicMinimized,
-    watchLater,
-    toggleWatchLater,
-    addToast,
-    setSharingVideo,
-    selectedCategory,
-    setSelectedCategory,
-    categories,
-    addCategory,
-    deleteCategory,
-    selectedTag,
-    setSelectedTag,
-    bulkWatchLater,
-    bulkAddCategory
-  } = useStore();
-  const [sortBy, setSortBy] = useState<'newest' | 'views' | 'alphabetical'>('newest');
-  const [isAddingCategory, setIsAddingCategory] = useState(false);
-  const [newCatName, setNewCatName] = useState('');
-  const [isSortOpen, setIsSortOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+const CATEGORIES = ['All', 'Music', 'Tech & AI', 'ASMR', 'Coding', 'Comedy'];
 
-  const [isBulkMode, setIsBulkMode] = useState(false);
-  const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
-  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+const App: React.FC = () => {
+  const {
+    rooms,
+    activeRoomId,
+    setActiveRoom,
+    toast,
+    clearToast
+  } = useVideoStore();
 
-  const handleToggleSelectVideo = (videoId: string) => {
-    setSelectedVideoIds(prev => 
-      prev.includes(videoId) 
-        ? prev.filter(id => id !== videoId)
-        : [...prev, videoId]
-    );
-  };
+  const [activeTab, setActiveTab] = useState<'long' | 'short' | 'affiliate'>('affiliate');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [modalOpen, setModalOpen] = useState(false);
 
-  // Close dropdown on click outside
-  useEffect(() => {
-    if (!isSortOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (!target.closest('.sort-dropdown-container')) {
-        setIsSortOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isSortOpen]);
+  const activeRoom = rooms.find(r => r.id === activeRoomId);
 
-  // Scroll content container to top on tab changes
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [activeTab, currentVideo]);
-
-  // Audio chirp feedback helper
-  const soundClack = (freq: number) => {
-    try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.15);
-    } catch (e) {}
-  };
-
-  // Filter video list by search queries, category, and selectedTag
-  const filteredVideos = videos.filter(v => {
-    // 1. Search filter
-    const matchesSearch = v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          v.channelName.toLowerCase().includes(searchQuery.toLowerCase());
-    if (!matchesSearch) return false;
-
-    // 2. Category Filter
-    if (selectedCategory !== 'All') {
-      if (selectedCategory === 'Watch Later') {
-        if (!watchLater.includes(v.id)) return false;
-      } else {
-        if (v.category?.toLowerCase() !== selectedCategory.toLowerCase()) return false;
-      }
-    }
-
-    // 3. Dynamic Tag Filter
-    if (selectedTag !== 'All') {
-      const hasTag = v.tags?.some(tag => {
-        const cleanTag = tag.toLowerCase().replace('#', '').trim();
-        const cleanSelected = selectedTag.toLowerCase().replace('#', '').trim();
-        return cleanTag === cleanSelected;
-      });
-      if (!hasTag) return false;
-    }
-
-    return true;
+  // Filter rooms by tab (long/short/affiliate) and category
+  const filteredRooms = rooms.filter(room => {
+    const matchesTab = activeTab === 'affiliate' ? true : room.type === activeTab;
+    const matchesCategory = selectedCategory === 'All' || room.category === selectedCategory;
+    return matchesTab && matchesCategory;
   });
-
-  // Sorting helpers
-  const parseViews = (viewsStr: string): number => {
-    const cleanStr = viewsStr.toUpperCase().trim();
-    if (cleanStr.endsWith('M')) {
-      return parseFloat(cleanStr.replace('M', '')) * 1_000_000;
-    }
-    if (cleanStr.endsWith('K')) {
-      return parseFloat(cleanStr.replace('K', '')) * 1_000;
-    }
-    return parseFloat(cleanStr) || 0;
-  };
-
-  const parseUploadDateToDays = (dateStr: string): number => {
-    const cleanStr = dateStr.toUpperCase().trim();
-    if (cleanStr.includes('LIVE NOW') || cleanStr.includes('LIVE')) return 0;
-    if (cleanStr.includes('HOUR')) {
-      const num = parseFloat(cleanStr) || 1;
-      return num / 24;
-    }
-    if (cleanStr.includes('DAY')) {
-      const num = parseFloat(cleanStr) || 1;
-      return num;
-    }
-    if (cleanStr.includes('WEEK')) {
-      const num = parseFloat(cleanStr) || 1;
-      return num * 7;
-    }
-    if (cleanStr.includes('MONTH')) {
-      const num = parseFloat(cleanStr) || 1;
-      return num * 30;
-    }
-    return 999;
-  };
-
-  const sortedVideos = [...filteredVideos].sort((a, b) => {
-    if (sortBy === 'views') {
-      return parseViews(b.views) - parseViews(a.views);
-    }
-    if (sortBy === 'alphabetical') {
-      return a.title.localeCompare(b.title);
-    }
-    // Default 'newest' (fewest relative days first)
-    return parseUploadDateToDays(a.uploadDate) - parseUploadDateToDays(b.uploadDate);
-  });
-
-  // Dynamic tags aggregator from all videos
-  const allTags = Array.from(
-    new Set(
-      videos
-        .flatMap(v => v.tags || [])
-        .map(t => {
-          let trimmed = t.trim();
-          if (trimmed.startsWith('#')) {
-            trimmed = trimmed.slice(1);
-          }
-          return trimmed;
-        })
-        .filter(t => t.length > 0)
-    )
-  );
 
   return (
-    <div className="min-h-screen bg-black text-zinc-100 selection:bg-pink-500 selection:text-white relative">
-      
-      {/* GLOBAL THEME COLOR VARIABLE SYNCER */}
-      <style>{`
-        :root {
-          --neon-color: ${themeColor};
-        }
-      `}</style>
+    <div className="h-screen w-screen bg-[#121212] text-slate-100 flex flex-col overflow-hidden relative font-sans">
+      {/* Background Grid Pattern Accent */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1a1a24_1px,transparent_1px),linear-gradient(to_bottom,#1a1a24_1px,transparent_1px)] bg-[size:3rem_3rem] pointer-events-none opacity-20 z-0" />
 
-      {/* CORE NAVIGATION BAR WRAPPER */}
-      <Navigation>
+      {/* 1. APP HEADER */}
+      <header className="h-16 border-b border-slate-900 bg-[#191919]/75 backdrop-blur-xl flex items-center justify-between px-6 z-40 shrink-0 select-none">
+        {/* Left Side Logo */}
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-r from-[#E66D0B] to-[#EC8B06] flex items-center justify-center shadow-lg shadow-[#E66D0B]/20">
+            <Play className="w-5 h-5 text-black fill-black" />
+          </div>
+          <div className="flex flex-col">
+            <span className="font-sans font-black tracking-tighter text-base text-white">
+              utube<span className="text-[#EC8B06]">chat</span>
+            </span>
+            <span className="text-[8px] font-mono font-bold uppercase text-slate-500 tracking-widest -mt-1">
+              Live Arena
+            </span>
+          </div>
+        </div>
+
+        {/* Center Tabs: Cinema Room vs. Shorts Feed */}
+        <nav className="flex items-center bg-[#121212] border border-slate-900 p-1 rounded-xl">
+          <button
+            onClick={() => {
+              setActiveTab('long');
+              // Auto select first long room
+              const firstLong = rooms.find(r => r.type === 'long');
+              if (firstLong) setActiveRoom(firstLong.id);
+            }}
+            className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 ${
+              activeTab === 'long'
+                ? 'bg-gradient-to-r from-[#E66D0B]/15 to-[#EC8B06]/5 border border-[#EC8B06]/35 text-[#F2A902] font-extrabold shadow-sm'
+                : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <Tv className="w-3.5 h-3.5" />
+            Cinema Arena
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('short');
+              // Auto select first short room
+              const firstShort = rooms.find(r => r.type === 'short');
+              if (firstShort) setActiveRoom(firstShort.id);
+            }}
+            className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 ${
+              activeTab === 'short'
+                ? 'bg-gradient-to-r from-[#E66D0B]/15 to-[#EC8B06]/5 border border-[#EC8B06]/35 text-[#F2A902] font-extrabold shadow-sm'
+                : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            Shorts Arena
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('affiliate');
+            }}
+            className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 ${
+              activeTab === 'affiliate'
+                ? 'bg-gradient-to-r from-[#E66D0B]/15 to-[#EC8B06]/5 border border-[#EC8B06]/35 text-[#F2A902] font-extrabold shadow-sm'
+                : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5 animate-pulse" />
+            Affiliate Hub
+          </button>
+        </nav>
+
+        {/* Right Side Actions */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setModalOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-900 hover:border-[#EC8B06]/40 bg-[#121212] hover:bg-slate-900 text-xs text-slate-300 hover:text-[#F2A902] font-bold font-sans tracking-wide shadow-md transition-all duration-200 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#EC8B06]" />
+            Connect Stream
+          </button>
+          
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-900 bg-[#121212]/80 text-[10px] font-mono text-slate-500 select-none">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+            <span>UTC LIVE</span>
+          </div>
+        </div>
+      </header>
+
+      {/* 2. BODY LAYOUT */}
+      <div className="flex-1 flex overflow-hidden relative z-10">
         
-        <main className="pb-24 pt-4">
-          <AnimatePresence mode="wait">
+        {/* LEFT COMPANION: Channel Navigation Rail */}
+        <aside id="channel-rail" className="w-80 border-r border-slate-900 bg-[#191919] p-4 flex flex-col gap-4 select-none shrink-0 h-full overflow-hidden">
+          {/* Tag Category Selector */}
+          <div className="flex flex-col gap-1.5 shrink-0">
+            <div className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest">
+              Browse Categories
+            </div>
+            <div className="flex gap-1 overflow-x-auto scrollbar-none pb-1 select-none">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wide font-sans shrink-0 border transition-all duration-200 ${
+                    selectedCategory === cat
+                      ? 'bg-[#E66D0B]/10 text-[#F2A902] border-[#EC8B06]/40 shadow-sm shadow-[#E66D0B]/5'
+                      : 'bg-[#121212] text-slate-500 border-slate-900 hover:text-slate-300 hover:border-slate-800'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Channels / Streams List */}
+          <div className="flex-1 flex flex-col gap-2 overflow-y-auto scrollbar-thin pr-1">
+            <div className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-1">
+              Active Stream Rooms ({filteredRooms.length})
+            </div>
             
-            {/* 1. STATE-OF-THE-ART DETAILED VIDEO INJECTION MODULE */}
-            {currentVideo ? (
-              <motion.div
-                key="player-view"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.3 }}
-              >
-                <VideoPlayer />
-              </motion.div>
+            {filteredRooms.length === 0 ? (
+              <div className="p-4 rounded-xl border border-slate-900 bg-[#121212]/40 text-center text-xs text-slate-600 font-sans">
+                No active rooms in this category. Connect one above!
+              </div>
             ) : (
-              
-              /* 2. MAIN ACTIVE TAB CONDITIONAL SWITCH ROUTER */
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.25 }}
-              >
-                {activeTab === 'home' && (
-                  
-                  /* HOMEPAGE WRAPPER: BEAUTIFULLY STYLED CAROUSEL HEADERS AND MASONRY GRID */
-                  <div className="space-y-6 px-4">
-                    
-                    {/* TOP HERO PREVIEW LOOP SLIDER */}
-                    <div className="p-6 md:p-10 rounded-3xl bg-zinc-90 w bg-gradient-to-r from-zinc-950 via-zinc-900 to-black border border-white/5 relative overflow-hidden flex items-center min-h-[180px] sm:min-h-[220px]">
-                      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,var(--neon-color),transparent_55%)] opacity-10 pointer-events-none" />
-                      
-                      <div className="relative z-10 max-w-xl space-y-3.5">
-                        <span className="px-2.5 py-1 rounded-md bg-white/10 text-[9px] font-mono tracking-widest font-bold text-white uppercase inline-block">
-                          FEATURED PLATFORM BROADCAST
-                        </span>
-                        <h2 className="font-heading font-black text-xl sm:text-2xl tracking-tight leading-none text-white">
-                          Unlocking Cyberpunk Synthesizers & Sound Engines
-                        </h2>
-                        <p className="text-xs text-zinc-400 leading-normal">
-                          Watch community audio leads sequence frequency-modulated parameters inside real-time browser wrappers at 60fps.
-                        </p>
-                        <button 
-                          onClick={() => {
-                            playVideo(videos[0]);
-                            soundClack(700);
-                          }}
-                          className="px-5 py-2 rounded-xl text-black font-semibold text-xs hover:scale-105 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
-                          style={{ backgroundColor: themeColor }}
-                        >
-                          <Play className="w-4 h-4 fill-black" />
-                          Initialize Cinema Track
-                        </button>
+              filteredRooms.map((room) => {
+                const isActive = room.id === activeRoomId;
+                return (
+                  <div
+                    key={room.id}
+                    onClick={() => setActiveRoom(room.id)}
+                    className={`p-3 rounded-xl border flex gap-3 cursor-pointer select-none transition-all duration-300 ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#E66D0B]/15 to-[#EC8B06]/5 border-[#EC8B06]/35 text-white shadow-md shadow-[#E66D0B]/5'
+                        : 'bg-[#121212] border-slate-900 text-slate-400 hover:border-slate-800 hover:text-slate-200 hover:bg-[#121212]/80'
+                    }`}
+                  >
+                    {/* Tiny video preview stand-in / placeholder thumbnail */}
+                    <div className="w-14 h-10 rounded-lg bg-black/60 shrink-0 overflow-hidden relative border border-slate-800">
+                      <img 
+                        src={`https://img.youtube.com/vi/${room.youtubeId}/hqdefault.jpg`} 
+                        alt="thumbnail"
+                        className="w-full h-full object-cover opacity-70"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Play className="w-2.5 h-2.5 text-white fill-white opacity-80" />
                       </div>
                     </div>
 
-                      {/* VIDEOS GRID CONTAINER LIST */}
-                      <div className="space-y-4">
-                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-                          <h3 className="font-heading font-bold text-sm tracking-widest text-zinc-400 uppercase flex items-center gap-1.5">
-                            <Flame className="w-4 h-4 text-pink-500 animate-pulse" />
-                            Recommended Feeds Cache
-                          </h3>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-zinc-500 font-mono font-bold">SQLITE SYNCHRONIZED</span>
-                          </div>
-                        </div>
-
-                        {/* Categories & Sorting Row */}
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                          {/* Interactive Category Pills Row */}
-                          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 flex-1">
-                            {['All', 'Watch Later', ...categories].map((cat) => {
-                              const isActive = selectedCategory === cat;
-                              const isSpecial = ['All', 'Watch Later'].includes(cat);
-                              return (
-                                <div
-                                  key={cat}
-                                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border ${
-                                    isActive 
-                                      ? 'text-black font-black font-heading border-transparent' 
-                                      : 'bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-850 border border-white/5'
-                                  }`}
-                                  style={isActive ? { backgroundColor: themeColor } : undefined}
-                                >
-                                  <button
-                                    onClick={() => {
-                                      setSelectedCategory(cat);
-                                      soundClack(600);
-                                    }}
-                                    className="cursor-pointer font-semibold transition-all outline-none"
-                                  >
-                                    {cat === 'Watch Later' ? '🔖 Watch Later' : cat}
-                                  </button>
-                                  
-                                  {!isSpecial && (
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        deleteCategory(cat);
-                                        soundClack(350);
-                                        addToast(`Category "${cat}" deleted.`, 'info');
-                                      }}
-                                      className={`rounded-full w-4 h-4 flex items-center justify-center hover:bg-black/15 transition-colors cursor-pointer outline-none ${
-                                        isActive ? 'text-black/60 hover:text-black' : 'text-zinc-500 hover:text-red-400'
-                                      }`}
-                                      title={`Delete category "${cat}"`}
-                                    >
-                                      <X className="w-2.5 h-2.5 stroke-[2.5]" />
-                                    </button>
-                                  )}
-                                </div>
-                              );
-                            })}
-
-                            {isAddingCategory ? (
-                              <form 
-                                onSubmit={(e) => {
-                                  e.preventDefault();
-                                  if (!newCatName.trim()) return;
-                                  addCategory(newCatName.trim());
-                                  addToast(`Category "${newCatName.trim()}" created!`, 'success');
-                                  soundClack(700);
-                                  setSelectedCategory(newCatName.trim());
-                                  setNewCatName('');
-                                  setIsAddingCategory(false);
-                                }} 
-                                className="flex items-center gap-1.5 animate-fade-in bg-zinc-900 border border-white/10 rounded-xl px-2.5 py-1 shrink-0"
-                              >
-                                <input
-                                  type="text"
-                                  autoFocus
-                                  placeholder="New category..."
-                                  value={newCatName}
-                                  onChange={(e) => setNewCatName(e.target.value)}
-                                  className="bg-transparent text-xs outline-none text-white w-24 sm:w-32 py-0.5 font-sans"
-                                />
-                                <button type="submit" className="text-emerald-400 hover:text-emerald-300 font-bold text-xs p-1 cursor-pointer">✓</button>
-                                <button type="button" onClick={() => setIsAddingCategory(false)} className="text-zinc-500 hover:text-zinc-300 font-bold text-xs p-1 cursor-pointer">×</button>
-                              </form>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setIsAddingCategory(true);
-                                  soundClack(650);
-                                }}
-                                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap transition-all bg-zinc-900/60 text-zinc-400 hover:text-white hover:bg-zinc-800 border border-dashed border-white/10 flex items-center gap-1 shrink-0"
-                              >
-                                <Plus className="w-3.5 h-3.5" style={{ color: themeColor }} />
-                                <span>Add Category</span>
-                              </button>
-                            )}
-
-                            {/* Reset Filters button */}
-                            {(selectedCategory !== 'All' || selectedTag !== 'All' || searchQuery) && (
-                              <button
-                                onClick={() => {
-                                  setSelectedCategory('All');
-                                  setSelectedTag('All');
-                                  setSearchQuery('');
-                                  soundClack(455);
-                                  addToast('Active queries, tags, and categories cleared.', 'info');
-                                }}
-                                className="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap transition-all bg-red-950/40 text-red-400 hover:text-white hover:bg-red-900/40 border border-red-500/20 flex items-center gap-1 shrink-0 animate-fade-in"
-                                title="Reset all search filters, tags, and active categories"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                                <span>Clear Filters</span>
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Controls Row Container (Sort + Layout Switcher) */}
-                          <div className="flex items-center gap-3 self-start md:self-auto select-none z-30">
-                            
-                            {/* Bulk Mode Activation Toggle */}
-                            <button
-                              onClick={() => {
-                                if (isBulkMode) {
-                                  setIsBulkMode(false);
-                                  setSelectedVideoIds([]);
-                                  setIsCategoryDropdownOpen(false);
-                                } else {
-                                  setIsBulkMode(true);
-                                }
-                                soundClack(500);
-                              }}
-                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold font-mono tracking-tight border transition-all cursor-pointer ${
-                                isBulkMode
-                                  ? 'text-black font-black border-transparent'
-                                  : 'bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-850 border border-white/5'
-                              }`}
-                              style={isBulkMode ? { backgroundColor: themeColor } : undefined}
-                              title="Toggle Bulk Action Mode"
-                            >
-                              <CheckSquare className="w-3.5 h-3.5" />
-                              <span>BULK MODE</span>
-                            </button>
-
-                            {/* View Mode Switcher Toggle */}
-                            <div className="flex items-center bg-zinc-900 border border-white/5 rounded-xl p-1 gap-1">
-                              <button
-                                onClick={() => {
-                                  setViewMode('grid');
-                                  soundClack(480);
-                                }}
-                                className={`p-1.5 rounded-lg cursor-pointer transition-all ${
-                                  viewMode === 'grid'
-                                    ? 'text-black font-black'
-                                    : 'text-zinc-500 hover:text-zinc-300'
-                                }`}
-                                style={viewMode === 'grid' ? { backgroundColor: themeColor } : undefined}
-                                title="Grid View"
-                                aria-label="Switch to Grid layout"
-                              >
-                                <LayoutGrid className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setViewMode('list');
-                                  soundClack(480);
-                                }}
-                                className={`p-1.5 rounded-lg cursor-pointer transition-all ${
-                                  viewMode === 'list'
-                                    ? 'text-black font-black'
-                                    : 'text-zinc-500 hover:text-zinc-300'
-                                }`}
-                                style={viewMode === 'list' ? { backgroundColor: themeColor } : undefined}
-                                title="List View"
-                                aria-label="Switch to Accessibility List layout"
-                              >
-                                <List className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-
-                            {/* Sorting Dropdown Menu */}
-                            <div className="relative sort-dropdown-container shrink-0">
-                              <button
-                                onClick={() => {
-                                  setIsSortOpen(!isSortOpen);
-                                  soundClack(550);
-                                }}
-                                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-850 border border-white/5 hover:border-white/10 transition-all cursor-pointer text-xs font-bold font-mono tracking-tight"
-                              >
-                                <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: isSortOpen ? themeColor : undefined }} />
-                                <span>SORT BY: <span className="text-white uppercase font-bold">{sortBy === 'newest' ? 'Newest' : sortBy === 'views' ? 'Most Viewed' : 'Alphabetical'}</span></span>
-                                <ChevronDown 
-                                  className={`w-3.5 h-3.5 transition-transform duration-300 ${isSortOpen ? 'rotate-180' : ''}`}
-                                  style={{ color: isSortOpen ? themeColor : undefined }}
-                                />
-                              </button>
-
-                              <AnimatePresence>
-                                {isSortOpen && (
-                                  <motion.div
-                                    initial={{ opacity: 0, scale: 0.95, y: -8 }}
-                                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                                    exit={{ opacity: 0, scale: 0.95, y: -8 }}
-                                    transition={{ duration: 0.15, ease: "easeOut" }}
-                                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl p-1.5 space-y-1 overflow-hidden"
-                                    style={{
-                                      boxShadow: `0 10px 30px -5px rgba(0,0,0,0.85), 0 0 15px -3px ${themeColor}20`
-                                    }}
-                                  >
-                                    {/* Holographic background glow */}
-                                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,var(--neon-color),transparent_70%)] opacity-5 pointer-events-none" />
-
-                                    <div className="px-2.5 py-1.5 border-b border-white/5 text-[9px] font-mono tracking-wider text-zinc-500 uppercase">
-                                      Sort Parameters
-                                    </div>
-
-                                    {[
-                                      { value: 'newest', label: 'Newest', desc: 'Recency cache timeline' },
-                                      { value: 'views', label: 'Most Viewed', desc: 'Streaming metric weight' },
-                                      { value: 'alphabetical', label: 'Alphabetical', desc: 'Lexical titles order' }
-                                    ].map((opt) => {
-                                      const isSelected = sortBy === opt.value;
-                                      return (
-                                        <button
-                                          key={opt.value}
-                                          onClick={() => {
-                                            setSortBy(opt.value as any);
-                                            setIsSortOpen(false);
-                                            soundClack(650);
-                                          }}
-                                          className="w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-all duration-200 cursor-pointer group"
-                                          style={{
-                                            backgroundColor: isSelected ? 'rgba(255,255,255,0.03)' : 'transparent',
-                                          }}
-                                        >
-                                          <div className="space-y-0.5">
-                                            <span 
-                                              className="font-bold block transition-colors"
-                                              style={{ color: isSelected ? themeColor : '#d4d4d8' }}
-                                            >
-                                              {opt.label}
-                                            </span>
-                                            <span className="text-[8px] font-mono text-zinc-500 block uppercase tracking-tight group-hover:text-zinc-400">
-                                              {opt.desc}
-                                            </span>
-                                          </div>
-                                          {isSelected && (
-                                            <Check className="w-3.5 h-3.5 shrink-0" style={{ color: themeColor }} />
-                                          )}
-                                        </button>
-                                      );
-                                    })}
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Dynamic Metadata Tag-Filtering Bar */}
-                        {allTags.length > 0 && (
-                          <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 select-none border-b border-white/5 no-scrollbar overflow-y-hidden">
-                            <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase font-bold shrink-0 flex items-center gap-1">
-                              <span className="inline-block w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: themeColor }} />
-                              HASHTAGS:
-                            </span>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                onClick={() => {
-                                  setSelectedTag('All');
-                                  soundClack(420);
-                                }}
-                                className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold border transition-all cursor-pointer ${
-                                  selectedTag === 'All'
-                                    ? 'text-black bg-white border-white shadow-[0_0_10px_rgba(255,255,255,0.25)]'
-                                    : 'text-zinc-400 bg-white/5 border-white/5 hover:border-white/20 hover:text-white hover:bg-white/10'
-                                }`}
-                              >
-                                #all
-                              </button>
-                              
-                              {allTags.map((tag) => {
-                                const isSelected = selectedTag.toLowerCase().replace('#', '').trim() === tag.toLowerCase();
-                                return (
-                                  <button
-                                    key={tag}
-                                    onClick={() => {
-                                      setSelectedTag(tag);
-                                      soundClack(450);
-                                    }}
-                                    className="px-3 py-1 rounded-full text-[10px] font-mono font-bold border transition-all cursor-pointer"
-                                    style={{
-                                      backgroundColor: isSelected ? `${themeColor}20` : 'rgba(255,255,255,0.02)',
-                                      borderColor: isSelected ? themeColor : 'rgba(255,255,255,0.05)',
-                                      color: isSelected ? themeColor : '#a1a1aa',
-                                      boxShadow: isSelected ? `0 0 10px ${themeColor}30` : 'none'
-                                    }}
-                                  >
-                                    #{tag}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                      {sortedVideos.length === 0 ? (
-                        <div className="p-12 text-center text-zinc-500 rounded-3xl border border-white/5 bg-zinc-950/40 flex flex-col items-center justify-center gap-3">
-                          {selectedCategory === 'Watch Later' ? (
-                            <>
-                              <Bookmark className="w-8 h-8 animate-bounce mb-1" style={{ color: themeColor }} />
-                              <span className="text-sm font-semibold text-zinc-300">Your Watch Later playlist is empty</span>
-                              <span className="text-xs text-zinc-500 max-w-sm">Tap the Bookmark icon on any stream card to save and build your offline queue!</span>
-                            </>
-                          ) : (
-                            <span>Sandbox search cache returned empty. Reset querying bar.</span>
-                          )}
-                        </div>
-                      ) : (
-                        <div className={
-                          viewMode === 'grid' 
-                            ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6 select-none" 
-                            : "flex flex-col gap-4 select-none"
-                        }>
-                          {sortedVideos.map((video) => (
-                            <VideoCard 
-                              key={video.id} 
-                              video={video} 
-                              viewMode={viewMode} 
-                              isBulkMode={isBulkMode}
-                              isSelected={selectedVideoIds.includes(video.id)}
-                              onToggleSelect={handleToggleSelectVideo}
-                            />
-                          ))}
-                        </div>
-                      )}
+                    <div className="flex-col min-w-0 flex-1">
+                      <h4 className={`text-xs font-bold leading-tight truncate ${isActive ? 'text-[#F2A902]' : 'text-slate-300'}`}>
+                        {room.title}
+                      </h4>
+                      <div className="flex items-center gap-1.5 mt-1 text-[9px] text-slate-500 font-mono">
+                        <span className="truncate">@{room.author.name}</span>
+                        <span>•</span>
+                        <span className="text-red-500 flex items-center gap-0.5 font-bold">
+                          <Volume2 className="w-2.5 h-2.5 text-[#EC8B06] animate-pulse" />
+                          {room.liveViewers} online
+                        </span>
+                      </div>
                     </div>
-
                   </div>
-                )}
-
-                {activeTab === 'shorts' && <Shorts />}
-                {activeTab === 'live' && <LiveStream />}
-                {activeTab === 'music' && <MusicPlayer />}
-                {activeTab === 'store' && <Store />}
-                {activeTab === 'dashboard' && <Dashboard />}
-                {activeTab === 'bot' && <BotTab />}
-
-              </motion.div>
+                );
+              })
             )}
+          </div>
 
-          </AnimatePresence>
+          {/* Left Rail Static Info Foot */}
+          <div className="p-3 bg-[#121212]/50 border border-slate-900 rounded-2xl flex flex-col gap-1.5">
+            <div className="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-wider">
+              Simulation Status
+            </div>
+            <p className="text-[10px] text-slate-400 font-sans leading-relaxed">
+              Live audience simulations generate authentic chatter based on video timestamps. Set speed controls in the stream chat tab!
+            </p>
+          </div>
+        </aside>
+
+        {/* CENTER PLAYER STAGE AREA */}
+        <main className="flex-1 flex flex-col relative overflow-hidden bg-[#121212] overflow-y-auto">
+          {activeTab === 'affiliate' ? (
+            <div className="p-6">
+              <AffiliateHub />
+            </div>
+          ) : activeRoom?.type === 'long' ? (
+            <LongVideoArea />
+          ) : (
+            <ShortsArea />
+          )}
         </main>
 
-      </Navigation>
+        {/* RIGHT LIVE CHAT DRAWER */}
+        <ChatSidebar />
+      </div>
 
-      {/* DETECT IF MUSIC IS MINIMIZED TO DISPLAY COZY BOTTOM CONTROL BANNER */}
-      {isMusicMinimized && <MicroMusicBar />}
-
-      {/* FLOAT SECURE CART INDICATOR BANNER IF CART CONTAINS ITEMS */}
-      <MicroCartBar />
-
-      {/* GLOBAL CUSTOM SHARE MODAL */}
-      <ShareModal />
-
-      {/* FLOATING BATCH ACTIONS PANEL */}
+      {/* CONNECT STREAM MODAL */}
       <AnimatePresence>
-        {isBulkMode && (
+        {modalOpen && (
+          <AddVideoModal 
+            isOpen={modalOpen} 
+            onClose={() => setModalOpen(false)} 
+          />
+        )}
+      </AnimatePresence>
+
+      {/* GLOBAL TOAST PING SYSTEM */}
+      <AnimatePresence>
+        {toast && (
           <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.95 }}
+            initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 50, scale: 0.95 }}
-            transition={{ type: 'spring', damping: 20, stiffness: 120 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-4xl bg-zinc-950/95 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col md:flex-row md:items-center justify-between gap-4"
-            style={{
-              boxShadow: `0 20px 50px rgba(0,0,0,0.85), 0 0 25px -3px ${themeColor}30`,
-              borderLeftWidth: '4px',
-              borderLeftColor: themeColor
-            }}
+            exit={{ opacity: 0, y: 20, scale: 0.9 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"
           >
-            {/* Left section: selection summary */}
-            <div className="flex items-center gap-3 justify-between md:justify-start">
-              <div className="flex items-center gap-2">
-                <div 
-                  className="w-2.5 h-2.5 rounded-full animate-pulse"
-                  style={{ backgroundColor: themeColor }}
-                />
-                <span className="text-xs font-mono font-bold tracking-tight text-zinc-400">
-                  BATCH CONTROLS
-                </span>
-              </div>
-              <div className="text-sm font-semibold">
-                Selected <span className="font-extrabold text-white" style={{ color: themeColor }}>{selectedVideoIds.length}</span> / {sortedVideos.length} videos
-              </div>
-            </div>
-
-            {/* Quick Action links */}
-            <div className="flex items-center gap-2 flex-wrap justify-center md:justify-end">
-              <button
-                onClick={() => {
-                  if (selectedVideoIds.length === sortedVideos.length) {
-                    setSelectedVideoIds([]);
-                  } else {
-                    setSelectedVideoIds(sortedVideos.map(v => v.id));
-                  }
-                  soundClack(500);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-300 hover:text-white transition-all cursor-pointer"
+            <div className={`p-3.5 rounded-2xl border shadow-2xl flex items-center gap-3 bg-[#121212]/95 backdrop-blur-md pointer-events-auto max-w-sm ${
+              toast.type === 'success' 
+                ? 'border-green-500/30 shadow-green-500/5 text-green-400' 
+                : (toast.type === 'error' ? 'border-red-500/30 shadow-red-500/5 text-red-400' : 'border-[#EC8B06]/35 shadow-[#E66D0B]/5 text-[#F2A902]')
+            }`}>
+              <div className="w-2 h-2 rounded-full bg-current animate-ping" />
+              <span className="text-xs font-sans font-bold">{toast.message}</span>
+              <button 
+                onClick={clearToast}
+                className="ml-auto text-[10px] text-slate-500 hover:text-white font-mono uppercase font-bold"
               >
-                {selectedVideoIds.length === sortedVideos.length ? 'Deselect All' : 'Select All'}
-              </button>
-
-              {/* Action: Add to Watch Later */}
-              <button
-                disabled={selectedVideoIds.length === 0}
-                onClick={() => {
-                  bulkWatchLater(selectedVideoIds, true);
-                  setSelectedVideoIds([]);
-                  setIsBulkMode(false);
-                  soundClack(800);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-emerald-400 hover:text-emerald-300 transition-all cursor-pointer flex items-center gap-1"
-                title="Add selected videos to Watch Later"
-              >
-                <span>🔖 Add to Watch Later</span>
-              </button>
-
-              {/* Action: Remove from Watch Later */}
-              <button
-                disabled={selectedVideoIds.length === 0}
-                onClick={() => {
-                  bulkWatchLater(selectedVideoIds, false);
-                  setSelectedVideoIds([]);
-                  setIsBulkMode(false);
-                  soundClack(350);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-red-400 hover:text-red-300 transition-all cursor-pointer flex items-center gap-1"
-                title="Remove selected videos from Watch Later"
-              >
-                <span>🗑️ Remove WL</span>
-              </button>
-
-              {/* Action: Category Selector Dropdown */}
-              <div className="relative">
-                <button
-                  disabled={selectedVideoIds.length === 0}
-                  onClick={() => {
-                    setIsCategoryDropdownOpen(!isCategoryDropdownOpen);
-                    soundClack(550);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-indigo-400 hover:text-indigo-300 transition-all cursor-pointer flex items-center gap-1"
-                >
-                  <span>📂 Set Category</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${isCategoryDropdownOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {/* Dropdown Options */}
-                <AnimatePresence>
-                  {isCategoryDropdownOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute bottom-full right-0 mb-2 w-48 rounded-xl bg-zinc-950 border border-white/10 p-1.5 shadow-2xl z-50 flex flex-col gap-0.5 max-h-48 overflow-y-auto"
-                      style={{ boxShadow: `0 -10px 30px rgba(0,0,0,0.95)` }}
-                    >
-                      <div className="px-2 py-1 border-b border-white/5 text-[9px] font-mono tracking-wider text-zinc-500 uppercase">
-                        Select Category
-                      </div>
-                      {categories.map((cat) => (
-                        <button
-                          key={cat}
-                          onClick={() => {
-                            bulkAddCategory(selectedVideoIds, cat);
-                            setSelectedVideoIds([]);
-                            setIsBulkMode(false);
-                            setIsCategoryDropdownOpen(false);
-                            soundClack(800);
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer capitalize"
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Cancel Button */}
-              <button
-                onClick={() => {
-                  setIsBulkMode(false);
-                  setSelectedVideoIds([]);
-                  setIsCategoryDropdownOpen(false);
-                  soundClack(400);
-                }}
-                className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
-                title="Cancel Bulk Mode"
-              >
-                <X className="w-4 h-4" />
+                Dismiss
               </button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-
     </div>
   );
-}
+};
+
+export default App;

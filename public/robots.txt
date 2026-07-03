@@ -1,0 +1,16 @@
+# robots.txt for Utube Media
+User-agent: *
+Allow: /
+Allow: /index.html
+Allow: /assets/
+Allow: /favicon.ico
+Allow: /manifest.webmanifest
+Allow: /registerSW.js
+Allow: /sw.js
+
+# Block admin panel, dynamic api proxy, or secure dashboard links from crawler noise
+Disallow: /api/
+Disallow: /admin/
+Disallow: /private/
+
+Sitemap: https://utubemedia.com/sitemap.xml

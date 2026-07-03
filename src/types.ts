@@ -1,97 +1,43 @@
-export interface Comment {
+export type SnippetCategory = 'web' | 'algorithms' | 'scripting' | 'devops' | 'database';
+
+export interface SnippetPerformance {
+  complexity: string; // e.g., "O(1)", "O(N log N)"
+  sizeBytes: number;
+  speedMs?: number; // Simulated run time in ms
+}
+
+export interface SnippetComment {
   id: string;
   author: string;
   avatar: string;
   text: string;
+  timestamp: string;
   likes: number;
-  timeAgo: string;
-  isCreatorLiked?: boolean;
-  replies?: Comment[];
+  isLiked?: boolean;
 }
 
-export interface Chapter {
-  title: string;
-  time: number; // in seconds
-}
-
-export interface Video {
+export interface CodeSnippet {
   id: string;
   title: string;
   description: string;
-  videoUrl: string;
-  thumbnailUrl: string;
-  channelName: string;
-  channelAvatar: string;
-  subscribers: string;
-  verified: boolean;
-  views: string;
-  uploadDate: string;
-  likes: number;
-  dislikes: number;
-  duration: string;
-  category: string;
-  isLive?: boolean;
-  chapters?: Chapter[];
-  comments: Comment[];
-  progress?: number; // percent watched
-  tags?: string[];
-}
-
-export interface Short {
-  id: string;
-  channelName: string;
-  channelAvatar: string;
-  description: string;
-  songTitle: string;
-  songCover: string;
-  likes: number;
-  disliked?: boolean;
-  commentsCount: number;
-  videoUrl: string;
-  isFollowing?: boolean;
-  hashtags: string[];
-}
-
-export interface Song {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  duration: number; // in seconds
-  coverUrl: string;
-  audioUrl: string; // fallback preview audios
-  lyrics: { time: number; text: string }[];
-}
-
-export interface AffiliateNode {
-  name: string;
-  role: string;
-  tier: number;
-  earnings: number;
-  avatar: string;
-  children?: AffiliateNode[];
-}
-
-export interface StoreItem {
-  id: string;
-  name: string;
-  price: number;
-  description: string;
-  image: string;
-  category: 'emote' | 'badge' | 'merch' | 'coin' | 'pass';
-  stock?: number;
-  rating?: number;
-}
-
-export interface LiveGift {
-  id: string;
-  giftName: string;
-  cost: number;
-  sender: string;
-  avatar: string;
-  icon: string;
-  timestamp: number;
-  tier: 'small' | 'medium' | 'large' | 'crown';
+  code: string;
+  language: string; // 'javascript' | 'typescript' | 'python' | 'rust' | 'css' | 'go'
+  category: SnippetCategory;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  upvotes: number;
+  views: number;
+  copies: number;
+  author: {
+    name: string;
+    avatar: string;
+    verified: boolean;
+  };
+  performance: SnippetPerformance;
+  tags: string[];
+  comments: SnippetComment[];
+  isFavorite?: boolean;
+  isUpvoted?: boolean;
+  date: string;
 }
 
 export interface ChatMessage {
@@ -99,50 +45,107 @@ export interface ChatMessage {
   sender: string;
   avatar: string;
   message: string;
-  isModerator?: boolean;
-  isCreator?: boolean;
-  gift?: {
-    icon: string;
-    name: string;
-  };
+  timestamp: string;
+  role?: 'developer' | 'moderator' | 'creator';
+  languageBadge?: string; // Optional indicator of user's specialty
 }
 
-export interface PagedNotification {
-  id: string;
-  type: 'video' | 'gift' | 'affiliate' | 'comment' | 'live' | 'system';
-  title: string;
-  description: string;
-  timeAgo: string;
-  isRead: boolean;
-  metaUrl?: string;
+export interface TrendingAuthor {
+  name: string;
+  avatar: string;
+  snippetsCount: number;
+  totalStars: number;
+  rank: number;
+  isLive?: boolean;
+}
+
+export interface CreatorStats {
+  totalViews: number;
+  totalStars: number;
+  totalCopies: number;
+  activeCampaigns: number;
+  monthlyEarnings: number;
+  treeSize: number; // Tier network size
 }
 
 export interface ToastMessage {
   id: string;
   message: string;
-  type: 'success' | 'warn' | 'info';
+  type: 'success' | 'info' | 'warning' | 'copy';
 }
 
-export interface VoiceHistoryItem {
-  id: string;
-  text: string;
-  timestamp: string;
-  isCommand: boolean;
-  commandAction?: string;
-}
+import { BlueprintFile, CodeBlueprint } from './types/blueprint';
+export type { BlueprintFile, CodeBlueprint };
 
-export interface VideoNote {
-  id: string;
-  videoId: string;
-  text: string;
-  time: number; // in seconds
-  createdAt: string;
-}
-
-export interface ShareLog {
-  id: string;
-  videoId: string;
-  timestamp: string;
-  platform: string;
-}
-
+export const BLUEPRINT_JSON_SCHEMA = {
+  $schema: "http://json-schema.org/draft-07/schema#",
+  title: "CodeBlueprint",
+  description: "A cohesive multi-file code blueprint including dependency specifications, files map, and entry point metadata.",
+  type: "object",
+  required: ["id", "title", "description", "entryPoint", "language", "dependencies", "files"],
+  properties: {
+    id: {
+      type: "string",
+      format: "uuid",
+      description: "Unique identifier for the blueprint"
+    },
+    title: {
+      type: "string",
+      description: "Human-readable title of the code blueprint"
+    },
+    description: {
+      type: "string",
+      description: "Detailed summary of what the multi-file blueprint accomplishes"
+    },
+    entryPoint: {
+      type: "string",
+      description: "The primary file path which triggers/boots the blueprint execution",
+      default: "src/main.ts"
+    },
+    language: {
+      type: "string",
+      description: "The primary programming language of the codebase",
+      enum: ["typescript", "javascript", "python", "rust", "css", "go"]
+    },
+    dependencies: {
+      type: "object",
+      description: "Key-value pair mapping package names to version ranges",
+      additionalProperties: {
+        type: "string"
+      }
+    },
+    files: {
+      type: "array",
+      description: "The collection of physical workspace files constituting the blueprint",
+      items: {
+        type: "object",
+        required: ["path", "content", "language"],
+        properties: {
+          path: {
+            type: "string",
+            description: "The workspace-relative file path",
+            pattern: "^[a-zA-Z0-9_\\-\\./]+$"
+          },
+          content: {
+            type: "string",
+            description: "The raw file text content"
+          },
+          language: {
+            type: "string",
+            description: "Programming language used in this file"
+          }
+        }
+      }
+    },
+    tags: {
+      type: "array",
+      items: {
+        type: "string"
+      }
+    },
+    date: {
+      type: "string",
+      format: "date"
+    }
+  }
+};
